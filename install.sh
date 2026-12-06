@@ -108,36 +108,19 @@ EOF
 }
 
 # ── retire the old skypass-named install ──
-# The new binary migrates saved tunnels and their systemd units on first run
-# (menu / restart-all), so this only removes the leftover executables and the
-# superseded sysctl drop-in — never config or units.
+# The new binary migrates tunnels/units on first run, so this only removes the
+# leftover executables — never config or systemd units.
 cleanup_legacy() {
+  local legacy_bin="${BIN_DIR}/skypass-tun"
+  local legacy_wrapper="${BIN_DIR}/skypass-tun-update"
   local removed=0
-  for f in \
-    "${BIN_DIR}/skypass-tun" \
-    "${BIN_DIR}/skypass-tun-update" \
-    /etc/sysctl.d/99-skypass-tun.conf \
-    /etc/sysctl.d/99-skypass.conf
-  do
-    if [ -e "$f" ]; then rm -f "$f"; removed=1; fi
-  done
-  [ "$removed" = "1" ] && say "Removed the old skypass-tun install (tunnels are migrated on first run)."
+  [ -e "$legacy_bin" ]     && rm -f "$legacy_bin"     && removed=1
+  [ -e "$legacy_wrapper" ] && rm -f "$legacy_wrapper" && removed=1
+  # the old sysctl drop-in is superseded by 99-solarpass-tun.conf
+  [ -e /etc/sysctl.d/99-skypass-tun.conf ] && rm -f /etc/sysctl.d/99-skypass-tun.conf && removed=1
+  [ -e /etc/sysctl.d/99-skypass.conf ]     && rm -f /etc/sysctl.d/99-skypass.conf     && removed=1
+  [ "$removed" = "1" ] && say "Removed the old skypass-tun binary (tunnels are migrated on first run)."
   return 0
-}
-
-# ── restart the management agent, if this box has one ──
-# The agent (installed by agent-install.sh, used by the inbound orchestrator) is
-# a systemd unit of its own, so `restart-all` — which only covers tunnels — does
-# not touch it. Without this it keeps running the OLD binary after an update and
-# reports a stale version to the panel while the tunnels are already current.
-restart_agent() {
-  command -v systemctl >/dev/null 2>&1 || return 0
-  systemctl list-unit-files 2>/dev/null | grep -q '^solarpass-agent\.service' || return 0
-  if systemctl restart solarpass-agent >/dev/null 2>&1; then
-    ok "Management agent restarted on the new version."
-  else
-    warn "Agent restart failed; run: systemctl restart solarpass-agent"
-  fi
 }
 
 banner() {
@@ -154,14 +137,6 @@ case "$SUBCMD" in
     download_binary
     tune_network
     install_update_wrapper
-    # A re-run over an existing skypass install must migrate it, not just drop a
-    # new binary next to it: `restart-all` is what moves the configs and rewrites
-    # the systemd units. On a truly fresh box there is nothing saved and this is
-    # a no-op, so it is safe to always call. Only then is the old binary removed.
-    if "$BIN_PATH" restart-all >/dev/null 2>&1; then
-      ok "Existing tunnels migrated and restarted on the new version."
-    fi
-    restart_agent
     cleanup_legacy
     echo ""
     ok "Installation complete!"
@@ -174,15 +149,12 @@ case "$SUBCMD" in
     banner
     ensure_deps
     download_binary
-    # Refresh the wrapper too: an install from before the rename still points at
-    # the old repo, so without this the next `solarpass-tun-update` would 404.
     install_update_wrapper
     # restart-all also migrates any tunnels left over from a skypass install,
     # so the old binary is only removed afterwards.
     if "$BIN_PATH" restart-all >/dev/null 2>&1; then
       ok "Saved tunnels restarted on the new version."
     fi
-    restart_agent
     cleanup_legacy
     ok "Update complete."
     ;;

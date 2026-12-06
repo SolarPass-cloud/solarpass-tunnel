@@ -3,7 +3,7 @@
 <div dir="rtl">
 
 ساده‌ترین (و توصیه‌شده‌ترین) راه راه‌اندازی، **منوی تعاملی** است: کافی است روی هر دو
-سرور `skypass-tun` را اجرا کنی و گام‌به‌گام جلو بروی. لازم نیست هیچ فایل JSON‌ای دستی
+سرور `solarpass-tun` را اجرا کنی و گام‌به‌گام جلو بروی. لازم نیست هیچ فایل JSON‌ای دستی
 بنویسی — سمت ایران یک **کدِ base64** می‌سازد و تو همان را روی سمت خارج paste می‌کنی.
 
 بخش پایانی این سند («اجرای دستی از فایل JSON») مخصوص کاربران حرفه‌ای/اتوماسیون است.
@@ -16,7 +16,7 @@
 
 ```
 ┌── ۱. لایسنس ──────────────┐   ┌── ۲. سرور ایران ─────────┐   ┌── ۳. سرور خارج ──────────┐
-│ پنل → صفحه‌ی Tunnel        │   │ skypass-tun → گزینه ۱     │   │ skypass-tun → گزینه ۲     │
+│ پنل → صفحه‌ی Tunnel        │   │ solarpass-tun → گزینه ۱     │   │ solarpass-tun → گزینه ۲     │
 │ IP سرور ایران را وارد کن  │──▶│ IP خارج + transport + پورت│──▶│ base64 را paste کن        │
 │ → license key بگیر        │   │ → یک کدِ base64 می‌گیری    │   │ → license key را وارد کن  │
 └───────────────────────────┘   └──────────────────────────┘   └──────────────────────────┘
@@ -38,7 +38,7 @@
 ### روی سرور ایران — گزینه‌ی ۱ (Setup Iran side)
 
 ```
-skypass-tun
+solarpass-tun
 # → 1) Setup Iran side
 ```
 
@@ -74,7 +74,7 @@ eyJuYW1lIjoiaXJhbjEiLCJzaWRlIjoia2hhcmVqIiwuLi4=
 ### روی سرور خارج — گزینه‌ی ۲ (Setup Kharej side)
 
 ```
-skypass-tun
+solarpass-tun
 # → 2) Setup Kharej side
 # → paste base64 config:   ← کدِ مرحله‌ی قبل را اینجا paste کن
 # → license key:           ← license را از پنل وارد کن
@@ -84,7 +84,7 @@ skypass-tun
 
 > ⚠️ اگر license را خالی بگذاری، تونل با اخطار و **بدون enforcement لایسنس** اجرا
 > می‌شود (توصیه نمی‌شود). license را از
-> **[skypass.cloud/dashboard/tunnel](https://skypass.cloud/dashboard/tunnel)** بگیر.
+> **[solarpass.org/dashboard/tunnel](https://solarpass.org/dashboard/tunnel)** بگیر.
 
 ---
 
@@ -122,6 +122,7 @@ skypass-tun
 اگر بخواهی به‌جای منو، تونل را از یک فایل `config.json` مستقیم اجرا کنی، ساختار
 `TunnelConfig` این‌طور است. **فیلدهای الزامی:** `name`, `side`, `endpoint`,
 `transport`, `token`, `ports`. بقیه اختیاری‌اند و مقدار پیش‌فرض دارند.
+برای dial معکوس یا خودکار، `dial_mode` و `iran_endpoint` را هم تنظیم کن.
 
 ### نمونه — سمت ایران
 
@@ -129,6 +130,8 @@ skypass-tun
 {
   "name": "my-tunnel",
   "side": "iran",
+  "dial_mode": "auto",
+  "iran_endpoint": "IP-سرور-ایران:8443",
   "endpoint": "IP-سرور-خارج:8443",
   "transport": "tcp",
   "token": "یک-رمز-مشترک-قوی-بین-دو-سمت",
@@ -146,7 +149,9 @@ skypass-tun
 {
   "name": "my-tunnel",
   "side": "kharej",
-  "endpoint": "0.0.0.0:8443",
+  "dial_mode": "auto",
+  "iran_endpoint": "IP-سرور-ایران:8443",
+  "endpoint": "IP-سرور-خارج:8443",
   "transport": "tcp",
   "token": "یک-رمز-مشترک-قوی-بین-دو-سمت",
   "license_key": "SKP-XXXX-XXXX-XXXX-XXXX",
@@ -165,7 +170,9 @@ skypass-tun
 |------|:------:|---------|-------|
 | `name` | ✅ | — | نام دلخواه تونل (برای مدیریت چند تونل) |
 | `side` | ✅ | — | `"iran"` یا `"kharej"` |
-| `endpoint` | ✅ | — | ایران: `IP:PORT` سرور خارج · خارج: `0.0.0.0:PORT` برای گوش‌دادن |
+| `dial_mode` | — | `"iran-to-kharej"` | `"iran-to-kharej"`، `"kharej-to-iran"` یا `"auto"` |
+| `iran_endpoint` | برای reverse/auto | `""` | IP قابل‌دسترسی و پورت listener سرور ایران؛ IPv6 به شکل `[addr]:port` |
+| `endpoint` | ✅ | — | IP قابل‌دسترسی و پورت listener سرور خارج |
 | `transport` | ✅ | — | نوع حملِ داده (جدول بالا) |
 | `token` | ✅ | — | رمز مشترک بین دو سمت |
 | `ports` | ✅ | — | فهرست پورت‌های forward (پایین) |
@@ -201,19 +208,19 @@ skypass-tun
 
 ```bash
 # اجرای مستقیم از فایل JSON
-skypass-tun run --config /etc/skypass/kharej.json
+solarpass-tun run --config /etc/solarpass/kharej.json
 
 # گرفتن base64 سمت خارج از یک فایل JSON سمت ایران (معادل خروجی گزینه‌ی ۱)
-skypass-tun export --config /etc/skypass/iran.json
+solarpass-tun export --config /etc/solarpass/iran.json
 
 # اجرا از رشته‌ی base64
-skypass-tun run-b64 <BASE64>
+solarpass-tun run-b64 <BASE64>
 
 # منوی تعاملی (ساده‌ترین راه)
-skypass-tun
+solarpass-tun
 ```
 
-> 💡 `skypass-tun-update` تونل‌های در حال اجرا را خودکار روی نسخه‌ی جدید ری‌استارت
+> 💡 `solarpass-tun-update` تونل‌های در حال اجرا را خودکار روی نسخه‌ی جدید ری‌استارت
 > می‌کند؛ نیازی به اجرای دستی `run` بعد از آپدیت نیست.
 
 </div>
